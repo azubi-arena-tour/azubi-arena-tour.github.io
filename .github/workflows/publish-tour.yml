@@ -16,6 +16,7 @@ jobs:
     environment:
       name: github-pages
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - name: Prepare the approved tour export
         shell: bash
@@ -54,6 +55,31 @@ jobs:
           assert raw.count(b'pano.xml?ts=202612170859') == 1
           i.write_bytes(raw.replace(b'pano.xml?ts=202612170859',b'pano.xml?ts=202612171242-point13'))
           PY
+      - name: Install only the approved Rohre video
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'abe6754ff5aa187a8448bafb0d4a3d6cda9c912c777f381a8d1f490edcb03c28  approved-media/Rohre-und-andere-ohne-drei.mp4' | sha256sum -c -
+          cp approved-media/Rohre-und-andere-ohne-drei.mp4 site/media/
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          path = Path('site/pano.xml')
+          source = path.read_bytes()
+          old = b'media/Rohre-und-andere-Tonkorrektur.mp4'
+          new = b'media/Rohre-und-andere-ohne-drei.mp4'
+          assert source.count(old) == 6 and new not in source
+          assert source.count(b'media/Kies.mp4') == 7 and b'media/IMG_1164.mp4' not in source
+          xml = source.replace(old, new)
+          assert xml.count(new) == 6 and xml.count(b'media/IMG_1171-Tonkorrektur.mp4') == 2
+          ET.fromstring(xml)
+          path.write_bytes(xml)
+          index = Path('site/index.html')
+          html = index.read_bytes()
+          stamp = b'pano.xml?ts=202612171242-point13'
+          assert html.count(stamp) == 1
+          index.write_bytes(html.replace(stamp, b'pano.xml?ts=202612171245-rohre-final'))
+          PYCODE
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
