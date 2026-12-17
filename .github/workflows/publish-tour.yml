@@ -32,6 +32,28 @@ jobs:
           test -s site/index.html
           test "$(git hash-object site/media/Rohre-und-andere-Tonkorrektur.mp4)" = '5957642c33650e1713770a0b0ca5c6ce55ef5831'
           test "$(git hash-object site/media/IMG_1171-Tonkorrektur.mp4)" = 'aff18a4477ea05a6a0013c7ff34bc51b99b942be'
+      - name: Remove only the marked raw clip IMG_1164
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+          p = Path('site/pano.xml')
+          original = p.read_bytes()
+          def points(data):
+              return {(n.get('id'),h.get('id')):h.attrib for n in ET.fromstring(data).findall('panorama') for h in n.findall('hotspots/hotspot')}
+          before = points(original)
+          target = ('node3', 'Point13')
+          assert before[target].get('url') == 'media/IMG_1164.mp4'
+          updated, count = re.subn(rb'(?m)^ *<hotspot [^\r\n]* id="Point13"[^\r\n]* url="media/IMG_1164\.mp4" */>\r?\n', b'', original)
+          assert count == 1 and points(updated) == {k:v for k,v in before.items() if k != target}
+          p.write_bytes(updated)
+          i = Path('site/index.html')
+          raw = i.read_bytes()
+          assert raw.count(b'pano.xml?ts=202612170859') == 1
+          i.write_bytes(raw.replace(b'pano.xml?ts=202612170859',b'pano.xml?ts=202612171242-point13'))
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
