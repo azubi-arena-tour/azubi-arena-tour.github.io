@@ -1,0 +1,38 @@
+name: Publish Azubi-Arena tour
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: azubi-arena-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Prepare the approved tour export
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 2 --max-time 240 'https://codeload.github.com/Linus100977/ostek-Azubiarena-/tar.gz/0be00738a7d8d0e52941e7bdaabdba7e1e91039f' -o "$RUNNER_TEMP/tour.tgz"
+          mkdir site
+          tar -xzf "$RUNNER_TEMP/tour.tgz" -C site --strip-components=1
+          rm -rf site/.github
+          find site -name .DS_Store -delete
+          find site/media -type f -iname '*.mov' -delete
+          rm -f 'site/media/IMG_1171.mp4' 'site/media/Rohre und andere.mp4'
+          touch site/.nojekyll
+          test -s site/index.html
+          test "$(git hash-object site/media/Rohre-und-andere-Tonkorrektur.mp4)" = '5957642c33650e1713770a0b0ca5c6ce55ef5831'
+          test "$(git hash-object site/media/IMG_1171-Tonkorrektur.mp4)" = 'aff18a4477ea05a6a0013c7ff34bc51b99b942be'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
